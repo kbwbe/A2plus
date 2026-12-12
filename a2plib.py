@@ -450,15 +450,11 @@ def isTransparencyEnabled():
     return (len(SAVED_TRANSPARENCY) > 0)
 #------------------------------------------------------------------------------
 def getSelectedConstraint():
-    # Check that constraint is selected
-    selection = [s for s in FreeCADGui.Selection.getSelection() if s.Document == FreeCAD.ActiveDocument ]
-    if len(selection) == 0: return None
-    connectionToView = selection[0]
-
-    if not 'ConstraintInfo' in connectionToView.Content and not 'ConstraintNfo' in connectionToView.Content:
-        return None
-
-    return connectionToView
+    selection = [s for s in FreeCADGui.Selection.getSelection()
+                 if s.Document == FreeCAD.ActiveDocument]
+    if selection and isA2pConstraint(selection[0]):
+        return selection[0]
+    return None
 #------------------------------------------------------------------------------
 def appVersionStr():
     version = int(FreeCAD.Version()[0])
@@ -528,10 +524,9 @@ def isLine(param):
     else:
         return isinstance(param,Part.Line)
 #------------------------------------------------------------------------------
-def getObjectFaceFromName( obj, faceName ):
+def getObjectFaceFromName(obj, faceName):
     assert faceName.startswith('Face')
-    ind = int( faceName[4:]) -1
-    return obj.Shape.Faces[ind]
+    return obj.Shape.getElement(faceName)
 #------------------------------------------------------------------------------
 def getProjectFolder():
     """
@@ -797,10 +792,9 @@ class SelectionExObject:
         self.ObjectName = Object.Name
         self.SubElementNames = [subElementName]
 #------------------------------------------------------------------------------
-def getObjectEdgeFromName( obj, name ):
+def getObjectEdgeFromName(obj, name):
     assert name.startswith('Edge')
-    ind = int( name[4:]) -1
-    return obj.Shape.Edges[ind]
+    return obj.Shape.getElement(name)
 #------------------------------------------------------------------------------
 def CircularEdgeSelected( selection ):
     if len( selection.SubElementNames ) == 1:
@@ -929,10 +923,9 @@ def sphericalSurfaceSelected( selection ):
             return str( face.Surface ).startswith('Sphere ')
     return False
 #------------------------------------------------------------------------------
-def getObjectVertexFromName( obj, name ):
+def getObjectVertexFromName(obj, name):
     assert name.startswith('Vertex')
-    ind = int( name[6:]) -1
-    return obj.Shape.Vertexes[ind]
+    return obj.Shape.getElement(name)
 #------------------------------------------------------------------------------
 def removeConstraint( constraint ):
     'required as constraint.Proxy.onDelete only called when deleted through GUI'
@@ -1056,24 +1049,23 @@ def unTouchA2pObjects():
             obj.purgeTouched();
 #------------------------------------------------------------------------------
 def isA2pSketch(obj):
-    result = False
-    if isA2pPart(obj):
-        if len(obj.Shape.Faces) == 0:
-            result = True
-    return result
+    if not isA2pPart(obj):
+        return False
+    shape = obj.Shape
+    if hasattr(shape, 'countElement'):
+        return shape.countElement('Face') == 0
+    return len(shape.Faces) == 0
 #------------------------------------------------------------------------------
 def isA2pPart(obj):
-    result = False
-    if hasattr(obj,"Content"):
-        if 'importPart' in obj.Content:
-            result = True
-    elif hasattr(obj,"a2p_Version"):          # keep old assembly item identification in,
-        result = True                         #  -> otherwise toggle transparency wont work
-    elif hasattr(obj,"subassemblyImport"):    # another possible assembly item
-        result = True
-    elif hasattr(obj,"assembly2Version"):    # another possible assembly item (very old a2p versions)
-        result = True
-    return result
+    props = obj.PropertiesList
+    if any(p in props for p in (
+        'a2p_Version', 'subassemblyImport', 'assembly2Version'
+    )):
+        return True
+    if 'objectType' in props and obj.objectType == 'a2pPart':
+        return True
+    # Also recognise the original property group, including older imports.
+    return any(obj.getGroupOfProperty(p) == 'importPart' for p in props)
 #------------------------------------------------------------------------------
 def isEditableA2pPart(obj):
     if not isA2pPart(obj): return False
@@ -1081,12 +1073,14 @@ def isEditableA2pPart(obj):
         if obj.sourceFile == "": return False
     return True
 #------------------------------------------------------------------------------
+def hasConstraintInfo(obj):
+    return any(obj.getGroupOfProperty(p) == 'ConstraintInfo'
+               for p in obj.PropertiesList)
+
+
 def isA2pConstraint(obj):
-    result = False
-    if hasattr(obj,"Content"):
-        if ('ConstraintInfo' in obj.Content) or ('ConstraintNfo'in obj.Content):
-            result = True
-    return result
+    return any(obj.getGroupOfProperty(p) in ('ConstraintInfo', 'ConstraintNfo')
+               for p in obj.PropertiesList)
 #------------------------------------------------------------------------------
 def isA2pObject(obj):
     result = False
@@ -1138,13 +1132,17 @@ def copyObjectColors(ob1,ob2):
     FreeCADGui.Selection.addSelection(ob1)
     FreeCADGui.Selection.removeSelection(ob1)
 #------------------------------------------------------------------------------
-def isConstrainedPart(doc,obj):
-    if not isA2pPart(obj): return False
-    constraints = [ ob for ob in doc.Objects if 'ConstraintInfo' in ob.Content]
-    for c in constraints:
-        if c.Object1 == obj.Name:
-            return True
-        if c.Object2 == obj.Name:
+def isConstrainedPart(doc, obj):
+    if not isA2pPart(obj):
+        return False
+    name = obj.Name
+    for c in doc.Objects:
+        props = c.PropertiesList
+        if 'Object1' not in props or 'Object2' not in props:
+            continue
+        if c.getGroupOfProperty('Object1') != 'ConstraintInfo':
+            continue
+        if c.Object1 == name or c.Object2 == name:
             return True
     return False
 #------------------------------------------------------------------------------
