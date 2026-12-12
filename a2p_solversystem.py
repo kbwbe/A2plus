@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 #***************************************************************************
 #*                                                                         *
 #*   Copyright (c) 2018 kbwbe                                              *
@@ -56,11 +57,12 @@ SOLVER_CONVERGENCY_ERROR_INIT_VALUE = 1.0e+20
 
 #------------------------------------------------------------------------------
 class SolverSystem():
-    '''
+    """
     class Solversystem():
     A new iterative solver, inspired by physics.
     Using "attraction" of parts by constraints
-    '''
+    """
+
     def __init__(self):
         self.doc = None
         self.stepCount = 0
@@ -116,11 +118,11 @@ class SolverSystem():
         return None
 
     def removeFaultyConstraints(self, doc):
-        '''
-        remove constraints where referenced objects do not exist anymore
-        '''
-        constraints = [ obj for obj in doc.Objects if 'ConstraintInfo' in obj.Content]
-        
+        """
+        Remove constraints where referenced objects do not exist anymore.
+        """
+        constraints = [ obj for obj in doc.Objects if a2plib.hasConstraintInfo(obj)]
+
         faultyConstraintList = []
         for c in constraints:
             constraintOK = True
@@ -141,26 +143,26 @@ class SolverSystem():
         self.clear()
         self.doc = doc
         self.status = "loading"
-        
-        self.removeFaultyConstraints(doc) 
-        
+
+        self.removeFaultyConstraints(doc)
+
         self.convergencyCounter = 0
         self.lastPositionError = SOLVER_CONVERGENCY_ERROR_INIT_VALUE
         self.lastAxisError = SOLVER_CONVERGENCY_ERROR_INIT_VALUE
         #
         self.constraints = []
-        constraints =[]             #temporary list
-        if matelist != None:        #Transfer matelist to the temp list
+        constraints =[]             # temporary list
+        if matelist is not None:        # Transfer matelist to the temp list
             for obj in matelist:
-                if 'ConstraintInfo' in obj.Content:
+                if a2plib.hasConstraintInfo(obj):
                     constraints.append(obj)
         else:
             # if there is not a list of my mates get the list from the doc
-            constraints = [ obj for obj in doc.Objects if 'ConstraintInfo' in obj.Content]
-        #check for Suppressed mates here and transfer mates to self.constraints
+            constraints = [ obj for obj in doc.Objects if a2plib.hasConstraintInfo(obj)]
+        # check for Suppressed mates here and transfer mates to self.constraints
         for obj in constraints:
             if hasattr(obj,'Suppressed'):
-                #if the mate is suppressed do not add it      
+                #if the mate is suppressed do not add it
                 if obj.Suppressed == False:
                     self.constraints.append(obj)
                 
