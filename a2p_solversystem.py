@@ -126,7 +126,7 @@ class SolverSystem():
         """
         Remove constraints where referenced objects do not exist anymore.
         """
-        constraints = [ obj for obj in doc.Objects if 'ConstraintInfo' in obj.Content]
+        constraints = [ obj for obj in doc.Objects if a2plib.hasConstraintInfo(obj)]
 
         faultyConstraintList = []
         for c in constraints:
@@ -159,11 +159,11 @@ class SolverSystem():
         constraints =[]             # temporary list
         if matelist is not None:        # Transfer matelist to the temp list
             for obj in matelist:
-                if 'ConstraintInfo' in obj.Content:
+                if a2plib.hasConstraintInfo(obj):
                     constraints.append(obj)
         else:
             # if there is not a list of my mates get the list from the doc
-            constraints = [ obj for obj in doc.Objects if 'ConstraintInfo' in obj.Content]
+            constraints = [ obj for obj in doc.Objects if a2plib.hasConstraintInfo(obj)]
         # check for Suppressed mates here and transfer mates to self.constraints
         for obj in constraints:
             if hasattr(obj,'Suppressed'):
