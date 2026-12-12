@@ -152,39 +152,39 @@ def drawDebugVectorAt(position,direction,rgbColor):
     lineStyle.style = coin.SoDrawStyle.LINES
     lineStyle.lineWidth = 2
 
-    points=coin.SoCoordinate3()
-    lines=coin.SoLineSet()
+    points = coin.SoCoordinate3()
+    lines = coin.SoLineSet()
 
     startPoint = position.x,position.y,position.z
     ep = position.add(direction)
     endPoint = ep.x,ep.y,ep.z
-    
+
     points.point.values = (startPoint,endPoint)
-    
+
     #create and feed data to separator
     sep=coin.SoSeparator()
     sep.addChild(points)
     sep.addChild(color)
-    sep.addChild(lineStyle)    
-    sep.addChild(lines)    
-    
+    sep.addChild(lineStyle)
+    sep.addChild(lines)
+
     #add separator to sceneGraph
     sg = FreeCADGui.ActiveDocument.ActiveView.getSceneGraph()
     sg.addChild(sep)
-    
+
     solver_debug_objects.append(sep)
-    
-#==============================================================================
+
+#------------------------------------------------------------------------------
 def isGlobalVisible(ob):
-    '''
-    Part containers do not propagate visibility to all its childs.
-    
+    """
+    Part containers do not propagate visibility to all its children.
+
     This function checks, whether at least one Part container is invisible in tree
     upwards direction.
-    
+
     This function returns always true, except one Part- or Group-Container
     in tree-structure above is invisible
-    '''
+    """
     result = True
 
     #remove constraints from the InList
@@ -192,7 +192,7 @@ def isGlobalVisible(ob):
     for i in ob.InList:
         if isA2pConstraint(i): continue
         inList.append(i)
-    
+
     if len(inList) == 0:
         if (
                 ob.Name.startswith('Group') or
@@ -430,30 +430,20 @@ def readA2pFile(fileName):
         )
 #------------------------------------------------------------------------------
 def to_bytes(tx):
-    if PYVERSION > 2:
-        if isinstance(tx, str):
-            value = tx.encode("utf-8")
-        else:
-            value = tx
+    if isinstance(tx, str):
+        value = tx.encode("utf-8")
     else:
-        if isinstance(tx,unicode):
-            value = tx.encode("utf-8")
-        else:
-            value = tx
+        value = tx
     return value # Instance of bytes
+
 #------------------------------------------------------------------------------
 def to_str(tx):
-    if PYVERSION > 2:
-        if isinstance(tx, bytes):
-            value = tx.decode("utf-8")
-        else:
-            value = tx
+    if isinstance(tx, bytes):
+        value = tx.decode("utf-8")
     else:
-        if isinstance(tx, unicode):
-            value = tx
-        else:
-            value = tx.decode("utf-8")
+        value = tx
     return value # Instance of unicode string
+
 #------------------------------------------------------------------------------
 def setSimulationState(boolVal):
     global SIMULATION_STATE
@@ -496,11 +486,11 @@ def setConstraintEditorRef(ref):
     CONSTRAINT_EDITOR__REF = ref
 #------------------------------------------------------------------------------
 def setConstraintViewMode(active):
-    global CONSTRAINT_VIEWMODE 
+    global CONSTRAINT_VIEWMODE
     CONSTRAINT_VIEWMODE = active
 #------------------------------------------------------------------------------
 def getConstraintViewMode():
-    global CONSTRAINT_VIEWMODE 
+    global CONSTRAINT_VIEWMODE
     return CONSTRAINT_VIEWMODE
 #------------------------------------------------------------------------------
 def getConstraintDialogRef():
@@ -539,12 +529,13 @@ def filterShapeObs(_list, allowSketches=False):
         if ob.TypeId in ("App::Plane","App::Line","App::Origin"):
             continue
         if allowSketches == True:
-            lst.append(ob)
-            continue
+            if ob.Name.startswith("Sketch"):
+                lst.append(ob)
+                continue
         if (
             #Following object now have App::GeoFeatureGroupExtension in FC0.19
             #prevent them from being filtered out.
-            ob.Name.startswith("Boolean") or 
+            ob.Name.startswith("Boolean") or
             ob.Name.startswith("Body")
             ):
             pass
@@ -553,7 +544,7 @@ def filterShapeObs(_list, allowSketches=False):
             #filter it out
             continue
         elif ob.Name.startswith("Group"):
-            #Group Containers within FC0.19 (2020/03/31) seem to have a shape property..
+            #Group Containers within FC0.19 (Release >= 2020/03/31) seem to have a shape property..
             #filter it out
             continue
         if hasattr(ob,"Shape") and ob.Shape is not None and ob.Shape != 'None': #str 'None': TechDraw Balloons...
@@ -614,15 +605,11 @@ def isTransparencyEnabled():
     return (len(SAVED_TRANSPARENCY) > 0)
 #------------------------------------------------------------------------------
 def getSelectedConstraint():
-    # Check that constraint is selected
-    selection = [s for s in FreeCADGui.Selection.getSelection() if s.Document == FreeCAD.ActiveDocument ]
-    if len(selection) == 0: return None
-    connectionToView = selection[0]
-
-    if not 'ConstraintInfo' in connectionToView.Content and not 'ConstraintNfo' in connectionToView.Content:
-        return None
-
-    return connectionToView
+    selection = [s for s in FreeCADGui.Selection.getSelection()
+                 if s.Document == FreeCAD.ActiveDocument]
+    if selection and isA2pConstraint(selection[0]):
+        return selection[0]
+    return None
 #------------------------------------------------------------------------------
 def appVersionStr():
     version = int(FreeCAD.Version()[0])
@@ -637,7 +624,7 @@ def fit_rotation_axis_to_surface1( surface, n_u=3, n_v=3 ):
     'should work for cylinders and possibly cones (depending on the u,v mapping)'
     uv = sum( [ [ (u,v) for u in numpy.linspace(0,1,n_u)] for v in numpy.linspace(0,1,n_v) ], [] )
     P = [ numpy.array(surface.value(u,v)) for u,v in uv ] #positions at u,v points
-    N = [ numpy.cross( *surface.tangent(u,v) ) for u,v in uv ] 
+    N = [ numpy.cross( *surface.tangent(u,v) ) for u,v in uv ]
     intersections = []
     for i in range(len(N)-1):
         for j in range(i+1,len(N)):
@@ -681,8 +668,8 @@ def fit_rotation_axis_to_surface1( surface, n_u=3, n_v=3 ):
 def fit_plane_to_surface1( surface, n_u=3, n_v=3 ):
     uv = sum( [ [ (u,v) for u in numpy.linspace(0,1,n_u)] for v in numpy.linspace(0,1,n_v) ], [] )
     P = [ surface.value(u,v) for u,v in uv ] #positions at u,v points
-    N = [ numpy.cross( *surface.tangent(u,v) ) for u,v in uv ] 
-    plane_norm = sum(N) / len(N) #plane's normal, averaging done to reduce error
+    N = [ numpy.cross( *surface.tangent(u,v) ) for u,v in uv ]
+    plane_norm = sum(N) / len(N) #planes normal, averaging done to reduce error
     plane_pos = P[0]
     error = sum([ abs( numpy.dot(p - plane_pos, plane_norm) ) for p in P ])
     return numpyVecToFC(plane_norm), numpyVecToFC(plane_pos), error
@@ -693,25 +680,24 @@ def isLine(param):
     else:
         return isinstance(param,Part.Line)
 #------------------------------------------------------------------------------
-def getObjectFaceFromName( obj, faceName ):
+def getObjectFaceFromName(obj, faceName):
     assert faceName.startswith('Face')
-    ind = int( faceName[4:]) -1
-    return obj.Shape.Faces[ind]
+    return obj.Shape.getElement(faceName)
 #------------------------------------------------------------------------------
 def getProjectFolder():
-    '''
+    """
     #------------------------------------------------------------------------------------
     # A new Parameter is required: projectFolder...
     # All Parts will be searched below this projectFolder-Value...
     #------------------------------------------------------------------------------------
-    '''
+    """
     preferences = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/A2plus")
     if not preferences.GetBool('useProjectFolder', False): return ""
     return preferences.GetString('projectFolder', '~')
 
 #------------------------------------------------------------------------------
 def pathToOS(path):
-    if path == None: return None
+    if path is None: return None
     p = to_str(path)
     if OPERATING_SYSTEM == 'WINDOWS':
         p = p.replace(u'/',u'\\')
@@ -721,19 +707,19 @@ def pathToOS(path):
 
 #------------------------------------------------------------------------------
 def findFile(_name, _path):
-    '''
-    Searches a file within a directory and it's subdirectories
-    '''
+    """
+    Searches a file within a directory and its subdirectories.
+    """
     name = to_str(_name)
     path = to_str(_path)
     for root, dirs, files in os.walk(path):
         if name in files:
             return os.path.join(root, name)
     return None
-            
+
 #------------------------------------------------------------------------------
 def findSourceFileInProject(_pathImportPart, _assemblyPath):
-    '''
+    """
     #------------------------------------------------------------------------------------
     # interpret the sourcefile name of imported part
     # if working with preference "useProjectFolder:
@@ -744,15 +730,15 @@ def findSourceFileInProject(_pathImportPart, _assemblyPath):
     # - path of sourcefile is checked for being relative to assembly or absolute
     # - path is interpreted in appropriate way
     #------------------------------------------------------------------------------------
-    '''
+    """
     pathImportPart = _pathImportPart
     assemblyPath = _assemblyPath
-    
+
     pathImportPart = to_bytes(pathImportPart)
     assemblyPath = to_bytes(assemblyPath)
-    
+
     preferences = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/A2plus")
-    if not preferences.GetBool('useProjectFolder', False): 
+    if not preferences.GetBool('useProjectFolder', False):
         # not working with useProjectFolder preference,
         # check whether path is relative or absolute...
         if (
@@ -766,7 +752,7 @@ def findSourceFileInProject(_pathImportPart, _assemblyPath):
             p1 = to_str(assemblyPath)
             p2 = to_str(pathImportPart)
             joinedPath = os.path.join(p1,p2)
-            
+
             absolutePath = os.path.normpath(joinedPath)
             absolutePath = pathToOS(absolutePath)
             return to_str(absolutePath)
@@ -790,7 +776,7 @@ def checkFileIsInProjectFolder(path):
     projectFolder = os.path.abspath(getProjectFolder()) # get normalized path
     fileName = os.path.basename(path)
     nameInProject = findFile(fileName,projectFolder)
-    
+
     if nameInProject == path:
         return True
     else:
@@ -830,7 +816,6 @@ def drawVector(fromPoint,toPoint, color):
     line.ViewObject.LineColor = color
     line.ViewObject.LineWidth = 1
 
-    
     c = Part.makeCone(0,1,4)
     cone = doc.addObject("Part::Feature","ArrowHead")
     cone.Shape = c
@@ -846,7 +831,7 @@ def drawVector(fromPoint,toPoint, color):
     doc.recompute()
 #------------------------------------------------------------------------------
 def findUnusedObjectName(base, counterStart=1, fmt='%03i', document=None):
-    if document == None:
+    if document is None:
         document = FreeCAD.ActiveDocument
     i = counterStart
     usedNames = [ obj.Name for obj in document.Objects ]
@@ -867,7 +852,7 @@ def findUnusedObjectName(base, counterStart=1, fmt='%03i', document=None):
     return objName
 #------------------------------------------------------------------------------
 def findUnusedObjectLabel(base, counterStart=1, fmt='%03i', document=None, extension=None):
-    if document == None:
+    if document is None:
         document = FreeCAD.ActiveDocument
     i = counterStart
     usedLabels = [ obj.Label for obj in document.Objects ]
@@ -880,8 +865,8 @@ def findUnusedObjectLabel(base, counterStart=1, fmt='%03i', document=None, exten
         except:
             pass
     base2 = base2 + '_'
-    
-    if extension==None:
+
+    if extension is None:
         base3 = base2
     else:
         base3 = base2+extension+'_'
@@ -912,7 +897,7 @@ class ConstraintSelectionObserver:
         if len(self.selections) == 2:
             self.stopSelectionObservation()
             self.parseSelectionFunction( self.selections)
-        elif self.secondSelectionGate != None and len(self.selections) == 1:
+        elif self.secondSelectionGate is not None and len(self.selections) == 1:
             FreeCADGui.Selection.removeSelectionGate()
             FreeCADGui.Selection.addSelectionGate( self.secondSelectionGate )
 
@@ -936,7 +921,7 @@ class SelectionTaskDialog:
     def __init__(self, title, iconPath, textLines ):
         self.form = SelectionTaskDialogForm( textLines )
         self.form.setWindowTitle( title )
-        if iconPath != None:
+        if iconPath is not None:
             self.form.setWindowIcon( QtGui.QIcon( iconPath ) )
 
     def reject(self):
@@ -960,17 +945,16 @@ class SelectionTaskDialogForm(QtGui.QWidget):
 
 #------------------------------------------------------------------------------
 class SelectionExObject:
-    'allows for selection gate functions to interface with classification functions below'
+    """Allows for selection gate functions to interface with classification functions below."""
     def __init__(self, doc, Object, subElementName):
         self.doc = doc
         self.Object = Object
         self.ObjectName = Object.Name
         self.SubElementNames = [subElementName]
 #------------------------------------------------------------------------------
-def getObjectEdgeFromName( obj, name ):
+def getObjectEdgeFromName(obj, name):
     assert name.startswith('Edge')
-    ind = int( name[4:]) -1
-    return obj.Shape.Edges[ind]
+    return obj.Shape.getElement(name)
 #------------------------------------------------------------------------------
 def CircularEdgeSelected( selection ):
     if len( selection.SubElementNames ) == 1:
@@ -983,7 +967,7 @@ def CircularEdgeSelected( selection ):
                 return False
             if hasattr( edge.Curve, 'Radius' ):
                 return True
-            
+
             # the following section fails for linear edges, protect it
             # by try/except block
             try:
@@ -996,7 +980,7 @@ def CircularEdgeSelected( selection ):
                         return True
             except:
                 pass
-            
+
     return False
 #------------------------------------------------------------------------------
 def ClosedEdgeSelected( selection ):
@@ -1075,7 +1059,6 @@ def cylindricalFaceSelected( selection ):
                 error_normalized = error / face.BoundBox.DiagonalLength
                 if error_normalized < 10**-6:
                     return True
-            
     return False
 #------------------------------------------------------------------------------
 def LinearEdgeSelected( selection ):
@@ -1095,7 +1078,6 @@ def LinearEdgeSelected( selection ):
                 D = numpy.array([L.tangent(0)[0] for L in lines]) #D(irections)
                 if numpy.std( D, axis=0 ).max() < 10**-9: #then linear curve
                     return True
-            
     return False
 #------------------------------------------------------------------------------
 def sphericalSurfaceSelected( selection ):
@@ -1106,21 +1088,20 @@ def sphericalSurfaceSelected( selection ):
             return str( face.Surface ).startswith('Sphere ')
     return False
 #------------------------------------------------------------------------------
-def getObjectVertexFromName( obj, name ):
+def getObjectVertexFromName(obj, name):
     assert name.startswith('Vertex')
-    ind = int( name[6:]) -1
-    return obj.Shape.Vertexes[ind]
+    return obj.Shape.getElement(name)
 #------------------------------------------------------------------------------
 def removeConstraint( constraint ):
     'required as constraint.Proxy.onDelete only called when deleted through GUI'
     doc = constraint.Document
-    if constraint.ViewObject != None:
+    if constraint.ViewObject is not None:
         constraint.ViewObject.Proxy.onDelete( constraint.ViewObject, None ) # also removes mirror...
     doc.removeObject( constraint.Name )
 #------------------------------------------------------------------------------
 def getPos(obj, subElementName):
     pos = None
-    
+
     if subElementName.startswith('Face'):
         face = getObjectFaceFromName(obj, subElementName)
         surface = face.Surface
@@ -1140,11 +1121,11 @@ def getPos(obj, subElementName):
             if error_normalized < 10**-6: #then good plane fit
                 pos = pos1
             axis, center, error = fit_rotation_axis_to_surface1(face.Surface)
-            if axis != None:
+            if axis is not None:
                 error_normalized = error / face.BoundBox.DiagonalLength
                 if error_normalized < 10**-6: #then good rotation_axis fix
                     pos = center
-            
+
     elif subElementName.startswith('Edge'):
         edge = getObjectEdgeFromName(obj, subElementName)
         if isLine(edge.Curve):
@@ -1167,11 +1148,11 @@ def getPos(obj, subElementName):
                 D = numpy.array([L.tangent(0)[0] for L in lines]) #D(irections)
                 if numpy.std( D, axis=0 ).max() < 10**-9: #then linear curve
                     pos = lines[0].value(0)
-            
-            
+
+
     elif subElementName.startswith('Vertex'):
         pos = getObjectVertexFromName(obj, subElementName).Point
-    
+
     return pos # maybe none !!
 #------------------------------------------------------------------------------
 def getPlaneNormal(surface):
@@ -1201,7 +1182,7 @@ def getAxis(obj, subElementName):
                 error_normalized = error / face.BoundBox.DiagonalLength
                 if error_normalized < 10**-6: #then good rotation_axis fix
                     axis = axis_fitted
-            
+
     elif subElementName.startswith('Edge'):
         edge = getObjectEdgeFromName(obj, subElementName)
         if isLine(edge.Curve):
@@ -1220,8 +1201,8 @@ def getAxis(obj, subElementName):
                 lines = arcs
                 D = numpy.array([L.tangent(0)[0] for L in lines]) #D(irections)
                 if numpy.std( D, axis=0 ).max() < 10**-9: #then linear curve
-                    axis = a2plib.numpyVecToFC(D[0])
-            
+                    axis = numpyVecToFC(D[0])
+
     return axis # may be none!
 #------------------------------------------------------------------------------
 def unTouchA2pObjects():
@@ -1233,24 +1214,23 @@ def unTouchA2pObjects():
             obj.purgeTouched();
 #------------------------------------------------------------------------------
 def isA2pSketch(obj):
-    result = False
-    if isA2pPart(obj):
-        if len(obj.Shape.Faces) == 0:
-            result = True
-    return result
+    if not isA2pPart(obj):
+        return False
+    shape = obj.Shape
+    if hasattr(shape, 'countElement'):
+        return shape.countElement('Face') == 0
+    return len(shape.Faces) == 0
 #------------------------------------------------------------------------------
 def isA2pPart(obj):
-    result = False
-    if hasattr(obj,"Content"):
-        if 'importPart' in obj.Content:
-            result = True
-    elif hasattr(obj,"a2p_Version"):          # keep old assembly item identification in,
-        result = True                         #  -> otherwise toggle transparency won't work
-    elif hasattr(obj,"subassemblyImport"):    # another possible assembly item
-        result = True
-    elif hasattr(obj,"assembly2Version"):    # another possible assembly item (very old a2p versions)
-        result = True
-    return result
+    props = obj.PropertiesList
+    if any(p in props for p in (
+        'a2p_Version', 'subassemblyImport', 'assembly2Version'
+    )):
+        return True
+    if 'objectType' in props and obj.objectType == 'a2pPart':
+        return True
+    # Also recognise the original property group, including older imports.
+    return any(obj.getGroupOfProperty(p) == 'importPart' for p in props)
 #------------------------------------------------------------------------------
 def isEditableA2pPart(obj):
     if not isA2pPart(obj): return False
@@ -1258,12 +1238,14 @@ def isEditableA2pPart(obj):
         if obj.sourceFile == "": return False
     return True
 #------------------------------------------------------------------------------
-def isA2pConstraint(obj): 
-    result = False
-    if hasattr(obj,"Content"):
-        if ('ConstraintInfo' in obj.Content) or ('ConstraintNfo'in obj.Content):
-            result = True
-    return result
+def hasConstraintInfo(obj):
+    return any(obj.getGroupOfProperty(p) == 'ConstraintInfo'
+               for p in obj.PropertiesList)
+
+
+def isA2pConstraint(obj):
+    return any(obj.getGroupOfProperty(p) in ('ConstraintInfo', 'ConstraintNfo')
+               for p in obj.PropertiesList)
 #------------------------------------------------------------------------------
 def isA2pObject(obj):
     result = False
@@ -1272,9 +1254,9 @@ def isA2pObject(obj):
     return result
 #------------------------------------------------------------------------------
 def isFastenerObject(obj):
-    '''
-    recognize an object created by the fasteners WB
-    '''
+    """
+    Recognize an object created by the Fasteners WB.
+    """
     if hasattr(obj,'Proxy'):
         if str(obj.Proxy).startswith('<FastenersCmd.FSScrewObject'): return True
         if str(obj.Proxy).startswith('<FastenersCmd.FSWasherObject'): return True
@@ -1298,15 +1280,15 @@ def diffuseElementToTextline(elem):
         return '%0.5f %0.5f %0.5f %0.5f\r\n' % (elem[0],elem[1],elem[2],elem[3])
 #------------------------------------------------------------------------------
 def copyObjectColors(ob1,ob2):
-    '''
-    copies colors from ob2 to ob1
+    """
+    Copies colors from ob2 to ob1.
     Transparency of updated object is not touched until
     user activates perFaceTransparency within preferences.
-    '''
+    """
     if ob1.updateColors != True:
         ob1.ViewObject.DiffuseColor = [ob1.ViewObject.ShapeColor] # set syncron
         return
-    
+
     # obj1.updateColors == True from now
     newDiffuseColor = copy.copy(ob2.ViewObject.DiffuseColor)
     ob1.ViewObject.ShapeColor = ob2.ViewObject.ShapeColor
@@ -1327,15 +1309,17 @@ def copyObjectColors(ob1,ob2):
     FreeCADGui.Selection.addSelection(ob1)
     FreeCADGui.Selection.removeSelection(ob1)
 #------------------------------------------------------------------------------
-def isConstrainedPart(doc,obj):
-    if not isA2pPart(obj) and not obj.TypeId in (
-        "Sketcher::SketchObject","Part::Part2DObjectPython"
-        ): return False
-    constraints = [ ob for ob in doc.Objects if 'ConstraintInfo' in ob.Content]
-    for c in constraints:
-        if c.Object1 == obj.Name:
-            return True
-        if c.Object2 == obj.Name:
+def isConstrainedPart(doc, obj):
+    if not isA2pPart(obj):
+        return False
+    name = obj.Name
+    for c in doc.Objects:
+        props = c.PropertiesList
+        if 'Object1' not in props or 'Object2' not in props:
+            continue
+        if c.getGroupOfProperty('Object1') != 'ConstraintInfo':
+            continue
+        if c.Object1 == name or c.Object2 == name:
             return True
     return False
 #------------------------------------------------------------------------------
@@ -1343,7 +1327,7 @@ def objectExists(name):
     doc = FreeCAD.activeDocument()
     try:
         ob = doc.getObject(name)
-        if ob != None: return True
+        if ob is not None: return True
     except:
         pass
     return False
@@ -1389,13 +1373,13 @@ def makePlacedShape(obj):
 #------------------------------------------------------------------------------
 def a2p_repairTreeView():
     doc = FreeCAD.activeDocument()
-    if doc == None: return
-    
+    if doc is None: return
+
     deleteConstraintsOfDeletedObjects()
 
     constraints = [ obj for obj in doc.Objects if 'ConstraintInfo' in obj.Content]
     for c in constraints:
-        if c.Proxy != None:
+        if c.Proxy is not None:
             c.Proxy.disable_onChanged = True
         if not hasattr(c,"ParentTreeObject"):
             c.addProperty("App::PropertyLink","ParentTreeObject","ConstraintInfo")
@@ -1403,12 +1387,12 @@ def a2p_repairTreeView():
         parent = doc.getObject(c.Object1)
         c.ParentTreeObject = parent
         if parent is not None: parent.touch()
-        if c.Proxy != None:
+        if c.Proxy is not None:
             c.Proxy.disable_onChanged = False
     #
     mirrors = [ obj for obj in doc.Objects if 'ConstraintNfo' in obj.Content]
     for m in mirrors:
-        if m.Proxy != None:
+        if m.Proxy is not None:
             m.Proxy.disable_onChanged = True
         if not hasattr(m,"ParentTreeObject"):
             m.addProperty("App::PropertyLink","ParentTreeObject","ConstraintNfo")
@@ -1416,9 +1400,9 @@ def a2p_repairTreeView():
         parent = doc.getObject(m.Object2)
         m.ParentTreeObject = parent
         if parent is not None: parent.touch()
-        if m.Proxy != None:
+        if m.Proxy is not None:
             m.Proxy.disable_onChanged = False
-            
+
     unTouchA2pObjects()
 #------------------------------------------------------------------------------
 def getSubelementIndex(subName):
